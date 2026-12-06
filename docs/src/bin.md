@@ -35,7 +35,7 @@ The `max_nobs` and `rng` fields of the configuration control subsampling.
 Uniform binning uses linearly spaced edges between the minimum and maximum value.
 
 ```@docs
-bin(::Uniform, ::AbstractVector{<:Real})
+encode(::Uniform, ::AbstractVector{<:Real})
 ```
 
 ### Quantile binning
@@ -43,7 +43,7 @@ bin(::Uniform, ::AbstractVector{<:Real})
 Quantile binning places edges at empirical quantile positions.
 
 ```@docs
-bin(::Quantile, ::AbstractVector{<:Real})
+encode(::Quantile, ::AbstractVector{<:Real})
 ```
 
 ### Jenks binning
@@ -51,7 +51,7 @@ bin(::Quantile, ::AbstractVector{<:Real})
 Jenks binning iteratively adjusts class breaks to reduce within-bin deviation.
 
 ```@docs
-bin(::Jenks, ::AbstractVector{<:Real})
+encode(::Jenks, ::AbstractVector{<:Real})
 ```
 
 ## Tabular data
@@ -59,7 +59,44 @@ bin(::Jenks, ::AbstractVector{<:Real})
 For matrices of numeric values, each column is binned independently.
 
 ```@docs
-bin(::BinningConfig, ::AbstractArray{<:Real})
+encode(::BinningConfig, ::AbstractArray{<:Real})
+```
+
+## Encoding new data with saved edges
+
+A model trained on binned data only understands bin indices computed with the
+**training edges**. Learning new edges on the data you want to predict would give
+different bins and wrong predictions. Instead, keep the `edges` returned during
+training and pass them to `encode` together with the new data:
+
+```julia
+using SignalEncodings
+
+# training
+Xtrain_bin, edges = encode(Quantile(; nbins=50), Xtrain)
+# ... train the model on Xtrain_bin and save `edges` with it ...
+
+# prediction: one new item
+xnew_bin = encode(xnew, edges)        # xnew::Vector, one value per feature
+
+# prediction: a test set
+Xtest_bin = encode(Xtest, edges)      # Xtest::Matrix, n_samples × n_features
+```
+
+These methods learn nothing from the new data: feature `j` is always encoded with
+`edges[j]`, using the same rule as in training. The features must be in the same
+order as the columns of the training matrix.
+
+!!! note
+    - Use edges from `Uniform` or `Quantile`. `Jenks` assigns bins with
+      `searchsortedlast`, so its edges give indices that differ by up to 1.
+    - The edges must be `Vector{Vector{Float32}}`, i.e. learned on `Float32` data.
+    - The test-set method returns a `Matrix{UInt8}`, while `encode(config, Xtrain)`
+      returns one vector per feature; use `reduce(hcat, Xtrain_bin)` to compare them.
+
+```@docs
+encode(::AbstractVector{<:Real}, ::Vector{Vector{Float32}})
+encode(::AbstractMatrix{<:Real}, ::Vector{Vector{Float32}})
 ```
 
 get_idxs

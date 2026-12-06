@@ -51,13 +51,13 @@ using SignalEncodings
 X = rand(Float32, 100, 4)   # 100 samples, 4 features
 
 config = Uniform(; nbins=16)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 
 config = Quantile(; nbins=16, type=:linear)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 
 config = Jenks(; nbins=16, errornorm=:l1)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 ```
 
 ### Time series
@@ -67,7 +67,7 @@ X_bin, edges = bin(config, X)
 X = [rand(Float32, 50) for i in 1:30, j in 1:4]   # 30 samples, 4 channels
 
 config = Uniform(; nbins=32)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 ```
 
 ### Images
@@ -77,7 +77,7 @@ X_bin, edges = bin(config, X)
 X = [rand(Float32, 8, 8) for i in 1:20, j in 1:3]   # 20 samples, 3 channels
 
 config = Quantile(; nbins=8)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 ```
 
 ### Arbitrary tensors
@@ -87,8 +87,24 @@ X_bin, edges = bin(config, X)
 X = [rand(Float32, 3, 4, 4) for i in 1:10, j in 1:2]
 
 config = Jenks(; nbins=4, errornorm=:l2)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 ```
+
+### Encoding new data for a trained model
+
+A model trained on binned data must receive new data binned with the **same edges**.
+Save the `edges` returned during training and pass them to `encode` with the new data:
+
+```julia
+Xtrain_bin, edges = encode(Quantile(; nbins=50), Xtrain)
+# ... train the model on Xtrain_bin and save `edges` with it ...
+
+xnew_bin  = encode(xnew, edges)    # one item: Vector, one value per feature -> Vector{UInt8}
+Xtest_bin = encode(Xtest, edges)   # many items: n_samples × n_features -> Matrix{UInt8}
+```
+
+Feature `j` is encoded with `edges[j]`; nothing is learned from the new data.
+Works with `Uniform` and `Quantile` edges learned on `Float32` data (not with `Jenks`).
 
 ---
 
