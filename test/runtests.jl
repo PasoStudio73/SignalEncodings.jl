@@ -18,6 +18,7 @@ println("Julia version: ", VERSION)
 test_suites = [
     ("Deviation Funcs", ["deviations.jl"]),
     ("Usage", ["signalencodings.jl"]),
+    ("Single Vector Encoding", ["singleencodings.jl"])
 ]
 
 @testset "SignalEncodings.jl" begin
