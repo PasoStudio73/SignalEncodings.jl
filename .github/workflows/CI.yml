@@ -2,7 +2,7 @@ name: CI
 on:
   push:
     branches:
-      - devEncode
+      - main
     tags: ['*']
   pull_request:
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
         version:
           - '1.10'
           - '1.12'
-          - 'pre'
+          # - 'pre' SoleData breaks this
         os:
           - ubuntu-latest
         arch:
