@@ -30,13 +30,13 @@ using SignalEncodings
 X = rand(Float32, 100, 4)
 
 config = Uniform(; nbins=16)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 
 config = Quantile(; nbins=16, type=:linear)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 
 config = Jenks(; nbins=16, errornorm=:l1)
-X_bin, edges = bin(config, X)
+X_bin, edges = encode(config, X)
 ```
 
 ## Available algorithms
@@ -51,12 +51,16 @@ All configurations share a common interface through `nbins`, `max_nobs`, and `rn
 
 ## Output format
 
-`bin(config, X)` returns:
+`encode(config, X)` returns:
 
 - `X_bin`: binned indices as `UInt8`
 - `edges`: one edge vector per feature
 
 The original shape is preserved for multidimensional inputs.
+
+To encode new data for a model that is already trained, reuse the training edges:
+`encode(xnew, edges)` for one item, `encode(Xtest, edges)` for a test set. See
+[Encoding new data with saved edges](@ref) on the Binning page.
 
 ## Documentation
 

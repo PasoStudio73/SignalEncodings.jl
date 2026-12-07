@@ -25,7 +25,7 @@ jobs:
         version:
           - '1.10'
           - '1.12'
-          - 'pre'
+          # - 'pre' SoleData breaks this
         os:
           - ubuntu-latest
         arch:

@@ -71,7 +71,7 @@ function encode(config::Quantile, x::AbstractVector{T}) where {T<:Real}
     edges = T.(quantile(view(x, idxs), (1:nbins-1) / nbins; alpha, beta))
     length(edges) == 1 && (edges = [minimum(view(x, idxs))])
     x_bin = UInt8.(searchsortedfirst.(Ref(edges), x))
-    edges = vcat(minimum(x), edges)
+    # edges = vcat(minimum(x), edges)
 
     return x_bin, edges
 end
@@ -225,4 +225,92 @@ function encode(
     end
 
     return reshape(reduce(hcat, X_bin), nrows, ncols), edges
+end
+
+"""
+    encode(x::AbstractVector{<:Real}, edges::Vector{Vector{Float32}}) -> Vector{UInt8}
+
+Encode **one new observation** with edges learned earlier on training data.
+
+Use this at prediction time: train the model on the output of
+`X_bin, edges = encode(config, Xtrain)`, save `edges`, and then encode every new item
+with the same `edges` before giving it to the model. No edges are learned here, so the
+result does not depend on the new data and matches the bins the model was trained on.
+
+# Arguments
+- `x`: the feature values of a single observation; `x[j]` is feature `j`, in the same
+  order as the columns of the training matrix.
+- `edges`: the edge vectors returned by `encode(config, Xtrain)`, one per feature.
+
+Feature `j` is encoded with `edges[j]`: its bin is `searchsortedfirst(edges[j], x[j])`,
+the same rule used during training.
+
+# Returns
+A `Vector{UInt8}` of length `length(x)` with the bin index of each feature.
+
+# Notes
+- Works with edges from `Uniform` and `Quantile`. Do not use it with `Jenks` edges:
+  `Jenks` assigns bins with `searchsortedlast`, so the indices differ by up to 1.
+- `edges` must be `Vector{Vector{Float32}}`, i.e. learned on `Float32` training data.
+- Values outside the training range fall in the first or last bin. With `Uniform`
+  edges, a value above the training maximum gets index `nbins + 1`, a bin the model
+  never saw during training.
+
+Throws `DimensionMismatch` if `length(x) != length(edges)`.
+
+# Example
+```julia
+Xtrain = rand(Float32, 100, 4)                  # 100 samples, 4 features
+Xtrain_bin, edges = encode(Quantile(; nbins=16), Xtrain)
+# ... train the model on Xtrain_bin, save edges ...
+
+xnew = rand(Float32, 4)                         # one new item, same 4 features
+xnew_bin = encode(xnew, edges)                  # Vector{UInt8} of length 4
+```
+
+See also [`encode(::AbstractMatrix{<:Real}, ::Vector{Vector{Float32}})`](@ref) to encode
+several new observations at once.
+"""
+function encode(x::AbstractVector{T}, edges::Vector{Vector{Float32}}) where {T<:Real}
+    length(x) == length(edges) || throw(DimensionMismatch("x has $(length(x)) values " *
+        "but edges has $(length(edges)) columns"))
+    return UInt8.(searchsortedfirst.(edges, x))
+end
+
+"""
+    encode(X::AbstractMatrix{<:Real}, edges::Vector{Vector{Float32}}) -> Matrix{UInt8}
+
+Encode **several new observations** with edges learned earlier on training data.
+
+This is the batch version of
+[`encode(::AbstractVector{<:Real}, ::Vector{Vector{Float32}})`](@ref): use it to encode
+a test set, or any group of new items, exactly as the training data was encoded.
+
+# Arguments
+- `X`: an `n_samples × n_features` matrix, with the features as columns in the same
+  order as the training matrix.
+- `edges`: the edge vectors returned by `encode(config, Xtrain)`, one per feature.
+
+Column `j` of `X` is encoded with `edges[j]`.
+
+# Returns
+A `Matrix{UInt8}` of the same size as `X`. The training call
+`encode(config, Xtrain)` returns one vector per feature instead; use
+`reduce(hcat, Xtrain_bin)` to turn that into a matrix of the same layout.
+
+# Notes
+Same limits as the single-observation method: edges from `Uniform` or `Quantile` only,
+`Float32` edges only, and `Uniform` gives index `nbins + 1` above the training maximum.
+
+Throws `DimensionMismatch` if `size(X, 2) != length(edges)`.
+
+# Example
+```julia
+Xtrain_bin, edges = encode(Quantile(; nbins=16), Xtrain)
+Xtest_bin = encode(Xtest, edges)                # same bins as the training data
+```
+"""
+function encode(X::AbstractMatrix{T}, edges::Vector{Vector{Float32}}) where {T<:Real}
+    size(X, 2) == length(edges) || throw(DimensionMismatch("columns of X ≠ length(edges)"))
+    return UInt8.(searchsortedfirst.(permutedims(edges), X))
 end
